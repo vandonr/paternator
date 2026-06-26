@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Optimiseur de congé naissance</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <p class="eyebrow">Parent non accouchant</p>
+        <h1>Optimiser la prise du congé de naissance et de paternité</h1>
+        <p>
+          Entrez la date de naissance. L'app calcule les périodes obligatoires,
+          puis compare plusieurs façons de placer les 21 jours calendaires afin
+          de profiter des week-ends et jours fériés autour des périodes.
+        </p>
+      </section>
+
+      <section class="panel controls" aria-labelledby="form-title">
+        <h2 id="form-title">Paramètres</h2>
+        <form id="optimizer-form">
+          <label class="field">
+            <span>Date de naissance</span>
+            <input id="birth-date" name="birth-date" type="date" required>
+          </label>
+
+          <label class="check">
+            <input id="pentecost-off" name="pentecost-off" type="checkbox" checked>
+            <span>Le lundi de Pentecôte est chômé</span>
+          </label>
+        </form>
+      </section>
+
+      <section id="results" class="results" aria-live="polite"></section>
+
+      <section class="panel notes">
+        <h2>Hypothèses</h2>
+        <ul>
+          <li>Les 3 jours ouvrés commencent le jour de la naissance et s'étendent jusqu'à consommer 3 jours travaillables.</li>
+          <li>Les 4 jours calendaires obligatoires suivent immédiatement.</li>
+          <li>Les 21 jours calendaires peuvent être pris en une fois ou en deux blocs, chaque bloc faisant au moins 5 jours.</li>
+          <li>Un scénario peut laisser le parent travailler 1 à 3 jours avant un bloc pour atteindre un week-end ou un jour férié.</li>
+          <li>Les jours fériés modélisés sont les jours fériés nationaux français.</li>
+        </ul>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
