@@ -319,7 +319,25 @@ function rankScenarios(scenarios) {
   );
 
   return dedupeEquivalentScenarios(
-    filterDominatedScenarios(metricFilteredScenarios),
+    filterDominatedNoWorkScenarios(filterDominatedScenarios(metricFilteredScenarios)),
+  );
+}
+
+function filterDominatedNoWorkScenarios(scenarios) {
+  return scenarios.filter(
+    (scenario) =>
+      scenario.bridgeWorkDays > 0 ||
+      !scenarios.some(
+        (other) =>
+          other !== scenario &&
+          other.bridgeWorkDays === 0 &&
+          other.metric >= scenario.metric &&
+          other.equivalentLeaveDays >= scenario.equivalentLeaveDays &&
+          compareDates(other.displayEnd, scenario.displayEnd) >= 0 &&
+          (other.metric > scenario.metric ||
+            other.equivalentLeaveDays > scenario.equivalentLeaveDays ||
+            compareDates(other.displayEnd, scenario.displayEnd) > 0),
+      ),
   );
 }
 
@@ -605,6 +623,14 @@ function attachSupplementalLeaveButtons() {
       );
     });
   });
+  document.querySelectorAll(".supplemental-selection[data-slot]").forEach((button) => {
+    button.addEventListener("click", () => {
+      reopenSupplementalCalendar(
+        Number(button.dataset.scenarioIndex),
+        Number(button.dataset.slot),
+      );
+    });
+  });
   document.querySelectorAll(".supplemental-nav").forEach((button) => {
     button.addEventListener("click", () => {
       shiftSupplementalCalendarMonth(
@@ -625,14 +651,22 @@ function renderSupplementalSection(scenarioIndex) {
   const selections = getSupplementalSelectionsForScenario(scenarioIndex);
   const openSlot = openSupplementalCalendars.get(scenarioIndex);
   const nextSlot = getNextSupplementalSlot(scenarioIndex);
+  const items = [0, 1]
+    .map((slot) => {
+      if (slot === openSlot) {
+        return renderSupplementalCalendarForSlot(scenario, slot);
+      }
+
+      const selection = selections.find((candidate) => candidate.slot === slot);
+      return selection ? renderSupplementalSelectionSummary(selection) : "";
+    })
+    .join("");
 
   return `
     <div class="supplemental-items">
-      ${selections.map(renderSupplementalSelectionSummary).join("")}
+      ${items}
       ${
-        openSlot !== undefined
-          ? renderSupplementalCalendarForSlot(scenario, openSlot)
-          : nextSlot < 2
+        openSlot === undefined && nextSlot < 2
             ? renderSupplementalAddButton(scenarioIndex)
             : ""
       }
@@ -891,6 +925,7 @@ function selectSupplementalDay(scenarioIndex, slot, isoDate, heatLevel) {
   const period = makeSupplementalBirthLeavePeriod(start);
   const equivalentLeaveDays = countBusinessDaysInSpan(period.start, period.end, currentOptions);
   const selection = {
+    scenarioIndex,
     slot,
     start,
     end: period.end,
@@ -899,20 +934,53 @@ function selectSupplementalDay(scenarioIndex, slot, isoDate, heatLevel) {
   };
 
   supplementalSelections.set(getSupplementalSelectionKey(scenarioIndex, slot), selection);
+  resetSecondSupplementalIfOverlapped(scenarioIndex, selection);
   openSupplementalCalendars.delete(scenarioIndex);
   rerenderSupplementalSection(scenarioIndex);
+}
+
+function reopenSupplementalCalendar(scenarioIndex, slot) {
+  const scenario = currentPlan?.scenarios?.[scenarioIndex];
+  if (!scenario) {
+    return;
+  }
+
+  const selection = supplementalSelections.get(getSupplementalSelectionKey(scenarioIndex, slot));
+  const initialDate = selection?.start || getEarliestSupplementalStartForSlot(scenarioIndex, scenario, slot);
+  supplementalCalendarMonths.set(
+    getSupplementalSelectionKey(scenarioIndex, slot),
+    new Date(initialDate.getFullYear(), initialDate.getMonth(), 1),
+  );
+  openSupplementalCalendars.set(scenarioIndex, slot);
+  rerenderSupplementalSection(scenarioIndex);
+}
+
+function resetSecondSupplementalIfOverlapped(scenarioIndex, selection) {
+  if (selection.slot !== 0) {
+    return;
+  }
+
+  const secondKey = getSupplementalSelectionKey(scenarioIndex, 1);
+  const secondSelection = supplementalSelections.get(secondKey);
+  if (secondSelection && compareDates(selection.end, secondSelection.start) >= 0) {
+    supplementalSelections.delete(secondKey);
+    supplementalCalendarMonths.delete(secondKey);
+  }
 }
 
 function renderSupplementalSelectionSummary(selection) {
   const label = `Congé supplémentaire ${selection.slot + 1}`;
   return `
-    <div
+    <button
       class="supplemental-selection heat-${selection.heatLevel}"
+      type="button"
+      data-scenario-index="${selection.scenarioIndex}"
+      data-slot="${selection.slot}"
       title="${selection.equivalentLeaveDays} jours équivalent congé"
     >
       <strong>${label}</strong>
       <span>${formatCompactDate(selection.start)} - ${formatCompactDate(selection.end)}</span>
-    </div>
+    </button>
   `;
 }
 

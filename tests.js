@@ -223,6 +223,13 @@ const context = loadApp();
 }
 
 {
+  const plan = planFor(context, "2026-05-01");
+  const nonReferenceScenarios = plan.scenarios.filter((scenario) => !scenario.isReference);
+  assert.strictEqual(nonReferenceScenarios.filter((scenario) => scenario.bridgeWorkDays === 0).length, 1);
+  assert.strictEqual(context.getScenarioDisplayTitle(nonReferenceScenarios[0]), "Fractionnement sur week-end prolongé / férié");
+}
+
+{
   const jan31 = context.makeSupplementalBirthLeavePeriod(context.parseISODate("2026-01-31"));
   assert.strictEqual(context.toISODate(jan31.end), "2026-02-28");
   const jul10 = context.makeSupplementalBirthLeavePeriod(context.parseISODate("2026-07-10"));
@@ -258,6 +265,7 @@ const context = loadApp();
   assert(html.includes("septembre 2026"));
   assert(!html.includes("juillet 2026"));
   const summary = context.renderSupplementalSelectionSummary({
+    scenarioIndex: 0,
     slot: 0,
     start: context.parseISODate("2026-08-05"),
     end: context.parseISODate("2026-09-04"),
@@ -265,6 +273,7 @@ const context = loadApp();
     heatLevel: 0,
   });
   assert(summary.includes("Congé supplémentaire 1"));
+  assert(summary.includes('data-slot="0"'));
   assert(summary.includes("5 août - 4 sept."));
   assert(summary.includes('title="22 jours équivalent congé"'));
   context.currentPlan = plan;
@@ -273,8 +282,19 @@ const context = loadApp();
   assert.strictEqual((sectionBefore.match(/supplemental-button/g) || []).length, 1);
   assert(!sectionBefore.includes("Total équivalent congés"));
   context.selectSupplementalDay(0, 0, "2026-08-05", 0);
+  context.selectSupplementalDay(0, 1, "2026-09-05", 1);
+  assert(context.renderSupplementalSection(0).includes("Congé supplémentaire 2"));
+  context.reopenSupplementalCalendar(0, 0);
+  const reopenedFirstSection = context.renderSupplementalSection(0);
+  assert(
+    reopenedFirstSection.indexOf("supplemental-panel") <
+      reopenedFirstSection.indexOf("Congé supplémentaire 2"),
+    "Editing supplemental leave 1 should show the calendar before supplemental leave 2",
+  );
+  context.selectSupplementalDay(0, 0, "2026-09-01", 0);
+  assert(!context.renderSupplementalSection(0).includes("Congé supplémentaire 2"));
   const sectionWithSelection = context.renderSupplementalSection(0);
-  const selectedPeriod = context.makeSupplementalBirthLeavePeriod(context.parseISODate("2026-08-05"));
+  const selectedPeriod = context.makeSupplementalBirthLeavePeriod(context.parseISODate("2026-09-01"));
   const selectedEquivalentDays = context.countBusinessDaysInSpan(
     selectedPeriod.start,
     selectedPeriod.end,
@@ -283,7 +303,7 @@ const context = loadApp();
   assert(sectionWithSelection.includes("Total équivalent congés"));
   assert(sectionWithSelection.includes(`${scenario.equivalentLeaveDays + selectedEquivalentDays} jours`));
   const secondEarliestStart = context.getEarliestSupplementalStartForSlot(0, scenario, 1);
-  assert.strictEqual(context.toISODate(secondEarliestStart), "2026-09-05");
+  assert.strictEqual(context.toISODate(secondEarliestStart), "2026-10-01");
   const secondHtml = context.renderSupplementalCalendarPanel(
     scenario,
     { pentecostOff: true },
@@ -295,9 +315,9 @@ const context = loadApp();
     1,
     secondEarliestStart,
   );
-  assert(secondHtml.includes("septembre 2026"));
   assert(secondHtml.includes("octobre 2026"));
-  assert(!secondHtml.includes("août 2026"));
+  assert(secondHtml.includes("novembre 2026"));
+  assert(!secondHtml.includes("septembre 2026"));
   assert.strictEqual(
     context.toISODate(context.getSupplementalLegalLimit(context.parseISODate("2026-07-01"))),
     "2027-04-01",

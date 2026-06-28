@@ -475,10 +475,15 @@ input[type="checkbox"] {
 .supplemental-selection {
   display: grid;
   gap: 2px;
+  width: 100%;
   margin-top: 8px;
   padding: 12px;
+  border: 0;
   border-radius: 12px;
   color: #17201b;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
 }
 
 .supplemental-selection strong,
